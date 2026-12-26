@@ -1,8 +1,8 @@
 name: Release
 
 # A commit that brings release/<tag>.sha256 to main is a release: this makes its tag and its GitHub release,
-# with the recorded sums as its description, and starts publish.yml for TestPyPI and for PyPI. Each upload
-# still waits for a person's approval in its environment (David's decision of 2026-11-28: the standard way,
+# with what changed and the recorded sums as its description, and starts publish.yml for TestPyPI and for
+# PyPI. Each upload still waits for a person's approval in its environment (David's decision of 2026-11-28: the standard way,
 # a merge and one approval per index).
 on:
   push:
@@ -41,6 +41,8 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is released already"; exit 0; fi
           title=$(grep -m 1 '^## ' CHANGELOG.md | sed 's/^## //')
           case "$tag" in *rc*|*a[0-9]*|*b[0-9]*) pre=--prerelease ;; *) pre= ;; esac
-          gh release create "$tag" --target "$GITHUB_SHA" --title "${title:-$tag}" --notes-file "$record" $pre
+          # What changed, for a person, then the sums, each on a line of its own as tools/release.py reads them.
+          { awk '/^## /{n++; next} n==1' CHANGELOG.md; printf '### SHA-256 of the wheels\n\n```text\n'; cat "$record"; printf '```\n'; } > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "${title:-$tag}" --notes-file "$RUNNER_TEMP/notes.md" $pre
           gh workflow run publish.yml --ref "$tag" -f tag="$tag" -f index=testpypi
           gh workflow run publish.yml --ref "$tag" -f tag="$tag" -f index=pypi
