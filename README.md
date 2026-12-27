@@ -135,7 +135,7 @@ Python 3.11, 3.12 or 3.13. This is a release candidate: pin the version as shown
 
 ## Questions, bugs, security
 
-Open an [issue](https://github.com/tallwright-hq/tallwright-python/issues) or write to hello@tallwright.com. Never
+Open an [issue](https://github.com/tallwright-hq/tallwright/issues) or write to hello@tallwright.com. Never
 send content you recorded, a `disclosure.json` or a key. Report a suspected vulnerability privately, as
 [SECURITY.md](SECURITY.md) says. Pull requests are not accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md) says why.
 
