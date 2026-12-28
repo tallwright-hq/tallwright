@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report a suspected vulnerability privately: by GitHub's
-[private vulnerability reporting](https://github.com/tallwright-hq/tallwright/security/advisories/new)
+[private vulnerability reporting](https://github.com/tallwright-hq/tallwright-python/security/advisories/new)
 on this repository, or by email to **hello@tallwright.com**. Please do not open a public issue for it.
 
 Include the package and its version (`python -m pip show tallwright-cloud`), your Python's version,

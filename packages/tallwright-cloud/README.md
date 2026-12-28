@@ -397,9 +397,12 @@ pip install "tallwright-cloud[local]"
 tallwright-cloud local
 ```
 
-This opens a page with what your agents did, by conversation, with a search and filters. Whenever you open it,
-it checks every entry and names the ones that were changed after they were recorded. `tallwright-cloud local stop`
-ends it, and `tallwright-cloud local --fresh` starts empty and moves what was recorded before aside.
+This opens Local Mode's page. **Conversations** lists what your agents did, with a search and filters by customer,
+agent and time; a conversation opens record by record, and a model call reads as a conversation. Whenever you
+open the list, it checks every record and names the ones that were changed after they were recorded. **Check**
+runs the published verifier on a record and hands you its proof, **Connect** has the steps for your agent and a
+simulated one to watch, and **Go live** says what changes with an account. `tallwright-cloud local stop` ends
+Local Mode, and `tallwright-cloud local --fresh` starts empty and moves what was recorded before aside.
 
 **Your agent** records there with `TALLWRIGHT_KEY=local` and the same `tallwright.init()` as live: the same code
 path, from the commitment to the receipt. If Local Mode is not running, `init()` starts it in the background, so
@@ -411,7 +414,7 @@ there too.
 and nothing is sent anywhere. The door listens on `127.0.0.1:8462` (`--port`, with `TALLWRIGHT_INGEST` for the
 agent) and answers this computer only. Content that `TALLWRIGHT_EVIDENCE` keeps in another folder is not shown.
 
-**What it shows, and to whom.** It shows you when an entry was changed. To anyone else it proves nothing, because
+**What it shows, and to whom.** It shows you when a record was changed. To anyone else it proves nothing, because
 every key is on your computer, and whoever holds the keys could write the log anew. A proof downloaded from the
 page verifies with `evidence-verify` all the same, so you can see how a live one is checked. Going live changes
 only the key: `tallwright-cloud setup` replaces `local` with your recording key.
@@ -427,13 +430,13 @@ tallwright-cloud gaps                   numbers missing from a session's sequenc
 tallwright-cloud export ID DIR          copy one record's evidence into a folder, for the verifier
 tallwright-run COMMAND [ARGUMENT …]     run a program with init() called at the start of every Python it starts
 tallwright-cloud local [stop]           Local Mode on this computer, in the background, and its page
-tallwright-cloud dev                    Local Mode in this terminal, each entry printed as it is recorded
+tallwright-cloud dev                    Local Mode in this terminal, each record printed as it is recorded
 tallwright-cloud example                a short agent with real model calls, recorded in Local Mode
 ```
 
 `tallwright-cloud setup` shows a code and opens the backoffice, where an Owner or Admin checks the code
-and presses Connect. The new recording key is written into `.env` (made readable by you alone, and never
-replaced without `--force`), and the command names the integrations to install and the two lines to put
+and presses Connect. The new recording key is written into `.env` (made readable by you alone; a key already
+there is never replaced without `--force`, except Local Mode's `local`), and the command names the integrations to install and the two lines to put
 at the start of your program. It never prints the key, and it never edits `.gitignore`; it says when git
 would commit `.env`. `--check` sends one record, so the backoffice shows your first.
 

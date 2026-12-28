@@ -1,5 +1,25 @@
 # Changelog
 
+## tallwright-cloud 1.0.0rc19, tallwright-core 0.1.3, tallwright-verifier 0.1.3
+
+`pip install tallwright-cloud==1.0.0rc19`. `tallwright-langgraph` 0.1.4, `tallwright-mcp` 0.1.5,
+`tallwright-openai-agents` 0.1.5 and `tallwright-otel` 0.1.9 are unchanged.
+
+- Local Mode's page is new. It has five pages behind a sidebar: your conversations, with a search and filters by
+  customer, agent and time; one conversation, record by record; a page to check a record with the published
+  verifier and download its proof; the steps to connect your agent, with a simulated agent to watch; and what
+  going live changes.
+- A model call reads as a conversation: what the model was told, what was said, each tool call and what it
+  returned, and the reply. This works for what the OpenAI and Anthropic clients, LangGraph, the OpenAI Agents SDK
+  and OpenTelemetry record. The content as it lies in its file is one press away.
+- What a tool returned is said in words where each part is one value, on the page and in the terminal.
+- Local Mode says "record" where it said "entry": on its page, in the terminal and in a proof's README.
+- After "Stop Local Mode" the page keeps what it has read, and is back by itself once Local Mode runs again.
+- `tallwright-cloud setup` replaces `TALLWRIGHT_KEY=local` in `.env` with your recording key. It stopped there
+  before and connected nothing, though Local Mode's page said it would. Any other key still needs `--force`.
+- `tallwright-core` 0.1.3 and `tallwright-verifier` 0.1.3 carry the number of the public verifier 0.1.3. Their
+  code is that of 0.1.2.
+
 ## tallwright-cloud 1.0.0rc18
 
 `pip install tallwright-cloud==1.0.0rc18`. `tallwright-core` 0.1.2, `tallwright-verifier` 0.1.2,

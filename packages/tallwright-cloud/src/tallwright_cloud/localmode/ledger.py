@@ -300,7 +300,7 @@ class Book:
         """Take ``lines``, all or none; one receipt per line, in the order sent."""
         with self._lock:
             if not self._readable:
-                raise Unreadable(f"the log of {self.customer} cannot be read past entry {len(self._records)}, so nothing is added to it")
+                raise Unreadable(f"the log of {self.customer} cannot be read past record {len(self._records)}, so nothing is added to it")
             fresh: list[Record] = []
             minted: dict[str, Record] = {}
             sent: list[tuple[Record, bool, bool]] = []

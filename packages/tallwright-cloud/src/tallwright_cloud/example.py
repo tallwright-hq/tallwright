@@ -101,7 +101,7 @@ def run(say: Callable[[str], None] = print) -> int:
     say(f"Agent:    {answer}")
     left = tallwright.flush()
     if not left.complete:
-        say(f"{left.pending} entries are not recorded yet. Is Local Mode running? They are sent when it is.")
+        say(f"{left.pending} records are not sent yet. Is Local Mode running? They are sent when it is.")
         return 1
-    say("Recorded in Local Mode. Run tallwright-cloud local to see and check the entries.")
+    say("Recorded in Local Mode. Run tallwright-cloud local to see and check the records.")
     return 0

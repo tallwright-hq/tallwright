@@ -1,7 +1,7 @@
-90f0ac3c3451ca1b9c537c4641dff28fbe40114ff7b2331e8f373daa4d78f8c8  tallwright_cloud-1.0.0rc18-py3-none-any.whl
-629b005f0b585c88f583675372ddacd1454d26f031cfb63ccd86fb9023cb9151  tallwright_core-0.1.2-py3-none-any.whl
+f10e9df4f7d7f62314680da664bee94bd4dd4bd8161e33cfa264fafcae07f458  tallwright_cloud-1.0.0rc19-py3-none-any.whl
+c87f9ec5360a1951bdae56e35a94c04862f815f5ac659a6ce63676d07880e797  tallwright_core-0.1.3-py3-none-any.whl
 fe7ffecb5af2b2168a16d779879b79ebffda971ebaf6d6fd27bef8f59d4aa351  tallwright_langgraph-0.1.4-py3-none-any.whl
 f791235de9ad0c3eb86cea320aa9443634e2f353ea75b90aa4320171455299ef  tallwright_mcp-0.1.5-py3-none-any.whl
 42c6f79109ae628d51ffc1d6651aa98f3f2e94c5f4ee06c776b02afa35156b64  tallwright_openai_agents-0.1.5-py3-none-any.whl
 9b85503881c014cfa3079c2f1197b04112b902c352e9ac7648ff572ba6f71904  tallwright_otel-0.1.9-py3-none-any.whl
-114ab6ba1e94813672f17b1e9a9ad57a55ab97c9533ef706ff5baf841284c921  tallwright_verifier-0.1.2-py3-none-any.whl
+347323be97e3fb3c068397c415617d7f6e4a49a6a517f8cdaea6cddbc667eb5b  tallwright_verifier-0.1.3-py3-none-any.whl

@@ -8,7 +8,7 @@
     tallwright-cloud gaps               numbers missing from a session's sequence
     tallwright-cloud export ID DIR      copy one record's evidence into a folder, for the verifier
     tallwright-cloud local [stop]       Local Mode: record and look on this computer, without an account (local.py)
-    tallwright-cloud dev                Local Mode in this terminal, each entry printed as it is recorded
+    tallwright-cloud dev                Local Mode in this terminal, each record printed as it is recorded
     tallwright-cloud example            a short agent with real model calls, recorded in Local Mode
 
 The ingest address, the evidence and the key come from ``TALLWRIGHT_INGEST``, ``TALLWRIGHT_EVIDENCE``
@@ -341,7 +341,9 @@ def setup(args: argparse.Namespace) -> int:
     env = Path.cwd() / ".env"
     try:
         held = connect.existing_key(env)
-        if held is not None and not args.force:
+        # Local Mode's key is no key to keep: going live replaces it, as Local Mode's page says this command does.
+        replace = args.force or held == local.KEY
+        if held is not None and not replace:
             # Said before anybody is asked to connect: a key made now could not be written, and nothing would hold it.
             if args.check:
                 _say(f"ok      .env in this folder has TALLWRIGHT_KEY ({connect.face(held)}); sending one record with it")
@@ -365,7 +367,7 @@ def setup(args: argparse.Namespace) -> int:
             _say("stopped: nothing was written")
             return 1
         try:
-            done = connect.write_env(env, key.reveal(), force=args.force)
+            done = connect.write_env(env, key.reveal(), force=replace)
         except connect.SetupError as refused:
             _say(f"PROBLEM {refused}. The key handed over, {connect.face(key.reveal())}, is listed on Settings · Account keys: revoke it")
             return 1
@@ -449,7 +451,7 @@ def local_mode(args: argparse.Namespace) -> int:
 
 
 def dev(args: argparse.Namespace) -> int:
-    """Local Mode in this terminal, until Ctrl+C: the door, the local witness and the page, each entry printed."""
+    """Local Mode in this terminal, until Ctrl+C: the door, the local witness and the page, each record printed."""
     try:
         from .localmode import server
     except ImportError as missing:
@@ -501,7 +503,7 @@ def parser() -> argparse.ArgumentParser:
     connecting.add_argument("--timeout", type=float, default=30.0)
     for name, does, help_ in (
         ("local", local_mode, "Local Mode: record and look on this computer, without an account"),
-        ("dev", dev, "Local Mode in this terminal, each entry printed as it is recorded"),
+        ("dev", dev, "Local Mode in this terminal, each record printed as it is recorded"),
     ):
         here = sub.add_parser(name, help=help_)
         here.set_defaults(run=does)

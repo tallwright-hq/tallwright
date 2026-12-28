@@ -85,15 +85,128 @@ def _cut(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def _returned(result: Any) -> str:
+    """What a tool returned, in words where each part is one value: ``moved true, to Friday 10:00``. A text as it
+    is; anything deeper stays JSON."""
+    if isinstance(result, str):
+        return result
+    if isinstance(result, dict) and result and not any(isinstance(value, (dict, list)) for value in result.values()):
+        return ", ".join(f"{name} {value if isinstance(value, str) else json.dumps(value)}" for name, value in result.items())
+    return json.dumps(result, ensure_ascii=False)
+
+
 def words(plaintext: bytes) -> str:
-    """What an entry says, whole: a text as it is; what a tool was called with, or returned; a model call as JSON."""
+    """What a record says, whole: a text as it is; what a tool was called with, or returned; a model call as JSON."""
     held = content_of(plaintext)
     if not isinstance(held.get("tool"), str):
         return plaintext.decode("utf-8", errors="replace")
     if "result" in held or "error" in held:
-        result = held.get("result", held.get("error"))
-        return result if isinstance(result, str) else json.dumps(result, ensure_ascii=False)
+        return _returned(held.get("result", held.get("error")))
     return _given(held.get("arguments", held.get("args")))
+
+
+#: Who says a turn of a model call, by the role or type each integration records it under.
+_WHO = {"system": "System", "developer": "System", "user": "User", "human": "User", "assistant": "Assistant", "ai": "Assistant"}
+#: Where each integration records what the model was told before the conversation.
+_SYSTEM = ("system", "instructions", "system_prompt", "system_message", "system_instructions")
+#: A tool's call and what it returned, as a part of a message and as an item beside the messages.
+_CALLS = frozenset({"tool_use", "tool_call", "function_call", "custom_tool_call"})
+_OUTCOMES = frozenset({"tool_result", "tool_call_response", "function_call_output", "custom_tool_call_output"})
+
+
+def _parsed(value: Any) -> Any:
+    """The JSON a text spells, where it spells any: a tool's arguments and its answer travel as text."""
+    if not isinstance(value, str):
+        return value
+    try:
+        return json.loads(value)
+    except ValueError:
+        return value
+
+
+def _called(call: dict[str, Any]) -> str:
+    """A tool's call as one line: its name, and what it was called with."""
+    function = call["function"] if isinstance(call.get("function"), dict) else call
+    given = next((function[key] for key in ("arguments", "args", "input") if key in function), None)
+    return f"{function.get('name') or 'tool'} · {_given(_parsed(given))}"
+
+
+def _back(outcome: Any) -> str:
+    """What a tool returned, as a message hands it to the model: text, parts of text, or JSON written as text."""
+    outcome = _parsed(outcome)
+    if isinstance(outcome, list) and (said := _said(outcome)):
+        return _back(said)
+    return _returned(outcome)
+
+
+def turns(plaintext: bytes | None) -> list[dict[str, Any]]:
+    """A model call as the turns it holds, in order: what the model was told, what was said and done before, and
+    what it replied. Each is ``{"who", "text", "mono"}``; a tool's call and what it returned are ``mono``, and the
+    reply, which is what this record adds, carries ``"reply": True``. Empty for anything that is no model call.
+
+    It reads each shape the integrations record: OpenAI's Chat Completions and Responses, Anthropic's Messages,
+    LangGraph, the OpenAI Agents SDK, and OpenTelemetry's GenAI spans.
+    """
+    held = content_of(plaintext)
+    if not held or isinstance(held.get("tool"), str):
+        return []
+    out: list[dict[str, Any]] = []
+
+    def say(who: str, text: str) -> None:
+        if text := " ".join(text.split()):
+            out.append({"who": who, "text": text, "mono": False})
+
+    def tool(part: dict[str, Any]) -> None:
+        """A tool's call or what it returned, in the machine face."""
+        if part.get("type") in _CALLS:
+            out.append({"who": "Tool call", "text": _called(part), "mono": True})
+        else:
+            outcome = next((part[key] for key in ("content", "response", "result", "output") if key in part), None)
+            out.append({"who": "Tool result", "text": _back(outcome), "mono": True})
+
+    for name in _SYSTEM:
+        say("System", _said(held.get(name)))
+    sent = held.get("messages") or held.get("input_messages") or held.get("input")
+    for message in sent if isinstance(sent, list) else [sent] if sent else []:
+        if isinstance(message, str):
+            say("User", message)
+        if not isinstance(message, dict):
+            continue
+        kind, role = message.get("type"), message.get("role") or message.get("type")
+        if kind in _CALLS or kind in _OUTCOMES:
+            tool(message)
+            continue
+        parts = next((message[key] for key in ("content", "parts") if isinstance(message.get(key), list)), [message])
+        if role in ("tool", "function") and not any(isinstance(part, dict) and part.get("type") in _OUTCOMES for part in parts):
+            tool({"content": message.get("content")})
+            continue
+        who, calls = _WHO.get(str(role), "Message"), 0
+        said: list[str] = []
+        for part in parts:
+            if isinstance(part, dict) and (part.get("type") in _CALLS or part.get("type") in _OUTCOMES):
+                say(who, " ".join(said))
+                said, calls = [], calls + 1
+                tool(part)
+            elif part_says := _said(part):
+                said.append(part_says)
+        say(who, " ".join(said))
+        # A message names the tools it calls beside its content, or among its parts: said once.
+        for call in message["tool_calls"] if isinstance(message.get("tool_calls"), list) and not calls else []:
+            if isinstance(call, dict):
+                out.append({"who": "Tool call", "text": _called(call), "mono": True})
+    if reply := answered(held):
+        out.append({"who": "Reply", "text": reply, "mono": False, "reply": True})
+    return out
+
+
+def laid_out(plaintext: bytes | None) -> str | None:
+    """The content as it lies in its file, laid out to be read: JSON on lines of its own. None for a text, which
+    reads as it lies there, and for content that is not on this computer."""
+    try:
+        held = json.loads(plaintext or b"")
+    except ValueError:
+        return None
+    return json.dumps(held, indent=2, ensure_ascii=False) if isinstance(held, (dict, list)) else None
 
 
 def preview(plaintext: bytes | None, limit: int = 240) -> str | None:
@@ -288,7 +401,7 @@ class Entries:
             return agents, customers, self._newest[0].record.timestamp if self._newest else None
 
     def find(
-        self, *, text: str = "", agent: str = "", customer: str = "", since: str = "", skip: int = 0, limit: int = 30
+        self, *, text: str = "", agent: str = "", customer: str = "", since: str = "", skip: int = 0, limit: int = 25
     ) -> tuple[list[Conversation], int]:
         """Conversations in which one entry holds every word of ``text``, the latest first, and how many there are."""
         sought = text.lower().split()
@@ -308,6 +421,16 @@ class Entries:
         with self._lock:
             held = self._talks.get((customer, name))
             return None if held is None else Conversation(held.customer, held.id, list(held.entries))
+
+    def beside(self, customer: str, name: str) -> tuple[int, int, Conversation | None, Conversation | None] | None:
+        """Where a conversation stands among all of them, the latest first: its place, how many there are, the one
+        recorded after it and the one before it."""
+        with self._lock:
+            held = sorted(self._talks.values(), key=Conversation.last, reverse=True)
+        at = next((place for place, talk in enumerate(held) if (talk.customer, talk.id) == (customer, name)), None)
+        if at is None:
+            return None
+        return at + 1, len(held), held[at - 1] if at else None, held[at + 1] if at + 1 < len(held) else None
 
     def entry(self, customer: str, record_id: str) -> Entry | None:
         with self._lock:
@@ -370,4 +493,4 @@ class Entries:
                 self.revision += 1
 
 
-__all__ = ["SIMULATED", "Check", "Conversation", "Entries", "Entry", "conversation_of", "preview", "what_happened"]
+__all__ = ["SIMULATED", "Check", "Conversation", "Entries", "Entry", "conversation_of", "laid_out", "preview", "turns", "what_happened", "words"]

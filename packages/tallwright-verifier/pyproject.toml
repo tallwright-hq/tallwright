@@ -12,7 +12,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-verifier"
-version = "0.1.2"
+version = "0.1.3"
 description = "Tallwright - offline verifier for sealed evidence bundles"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -7,9 +7,9 @@ and the answer is one ``tallwright-receipt/1`` per line, a 409 for an id held fo
 a line no record can be made of.
 
 **The page** (``static/page.html``) reads ``/api/*``: the conversations recorded, searched and filtered
-(``entries.py``), the check of every entry, a verification of one by the published verifier (as recorded, or of
-a copy with one character changed), a proof to download, the record's folder opened, and, for its guide, a sample
-action recorded through the SDK itself.
+(``entries.py``), the check of every record, a verification of one by the published verifier (as recorded, or of
+a copy with one character changed), a proof to download, the record's folder opened, and, for its first minute, a
+sample action recorded through the SDK itself.
 
 **This computer only.** It listens on the loopback address, answers only a request that names it in
 ``Host`` (no DNS rebinding), and takes a page's request only from its own origin and as JSON, which a page
@@ -42,7 +42,7 @@ from tallwright_verifier.bundle import Disclosure
 
 from .. import __version__, local
 from ..ids import checked_record_id, checked_ref
-from .entries import SIMULATED, Conversation, Entries, Entry, conversation_of, what_happened, words
+from .entries import SIMULATED, Conversation, Entries, Entry, conversation_of, laid_out, turns, what_happened, words
 from .ledger import Anchor, Book, Conflict, Ledger, Refused, Unreadable, now
 
 SAMPLE_ACTION = "refund.approve"
@@ -56,9 +56,11 @@ SIMULATION: tuple[tuple[dict[str, Any], str | None], ...] = (
     ({"model": "simulated", "messages": [_ASKED], "reply": [{"content": "Done. See you on Friday at 10:00."}]}, None),
 )
 MAX_BODY = 4 * 1024 * 1024
-#: How many steps of a conversation, and how much of one entry, the page is given at once.
+#: How many records of a conversation, and how much of one record, the page is given at once.
 STEPS = 200
 WHOLE = 20_000
+#: How many conversations a page of the list holds unless it asks for another number, and the most it may ask for.
+PAGE, MOST = 25, 100
 
 
 def _clock(at: str) -> str:
@@ -134,7 +136,8 @@ class LocalMode:
 
     def simulate(self, pause: float = 1.5) -> dict[str, Any]:
         """Let a simulated agent record a short conversation, one entry after the other, in the background: what
-        a real one's looks like here, for somebody who has none at hand. The ids it will record under."""
+        a real one's looks like here, for somebody who has none at hand. The conversation it records, and the ids
+        it will record under."""
         client, run = self._client(), f"{SIMULATED}{secrets.token_hex(4)}"
         ids = [f"{run}-{number}" for number in range(1, len(SIMULATION) + 1)]
 
@@ -144,7 +147,7 @@ class LocalMode:
                 time.sleep(pause)
 
         threading.Thread(target=recording, name="tallwright-simulated-agent", daemon=True).start()
-        return {"record_ids": ids}
+        return {"customer": SAMPLE_CUSTOMER, "conversation": run, "record_ids": ids}
 
     def _who(self, customer: str) -> str:
         """The customer a line is about, once there is more than one to tell apart."""
@@ -196,7 +199,7 @@ class LocalMode:
         sealed = self.ledger.seal()
         for book, anchor in sealed:
             new = anchor.size - (anchor.cosignature.last_seen_size or 0)
-            self.said(f"{_clock(anchor.token.gen_time)}  sealed    {self._who(book.customer)}{new} {'entry' if new == 1 else 'entries'}")
+            self.said(f"{_clock(anchor.token.gen_time)}  sealed    {self._who(book.customer)}{new} {'record' if new == 1 else 'records'}")
         return sealed
 
     # --- what the page reads -------------------------------------------------------------------
@@ -208,6 +211,7 @@ class LocalMode:
         return {
             "customer": entry.customer,
             "record_id": record.record_id,
+            "conversation": conversation_of(record.record_id),
             "timestamp": record.timestamp,
             "what": entry.what,
             "agent": entry.agent,
@@ -262,16 +266,21 @@ class LocalMode:
         held = [entry for at in changed if (entry := self.entries.entry(*at)) is not None]
         if not held:
             return None
-        newest = max(held, key=lambda entry: entry.record.timestamp)
-        return self._line(newest) | {"conversation": conversation_of(newest.record.record_id)}
+        return self._line(max(held, key=lambda entry: entry.record.timestamp))
 
     def conversations(self, query: dict[str, str]) -> dict[str, Any]:
         """A page of conversations, the latest first, as the search and the filters ask for."""
         skip = int(query["skip"]) if query.get("skip", "").isdecimal() else 0
+        limit = min(MOST, int(query["limit"])) if query.get("limit", "").isdecimal() and int(query["limit"]) else PAGE
         held, count = self.entries.find(
-            text=query.get("q", ""), agent=query.get("agent", ""), customer=query.get("customer", ""), since=query.get("since", ""), skip=skip
+            text=query.get("q", ""),
+            agent=query.get("agent", ""),
+            customer=query.get("customer", ""),
+            since=query.get("since", ""),
+            skip=skip,
+            limit=limit,
         )
-        return {"conversations": [self._talk(one) for one in held], "count": count, "skip": skip}
+        return {"conversations": [self._talk(one) for one in held], "count": count, "skip": skip, "limit": limit}
 
     def _talk(self, one: Conversation) -> dict[str, Any]:
         sealed = self.ledger.book(one.customer).sealed_at(one.entries[-1].record.record_id) is not None
@@ -289,10 +298,10 @@ class LocalMode:
         }
 
     def conversation(self, customer: str, name: str, skip: int = 0) -> dict[str, Any] | None:
-        """The steps of one conversation, :data:`STEPS` at a time. A question is said once: in the title, and where a
-        new one is asked."""
-        held = self.entries.conversation(customer, name)
-        if held is None:
+        """The records of one conversation, :data:`STEPS` at a time, and where it stands among all conversations, the
+        latest first. A question is said once: in the title, and where a new one is asked."""
+        held, beside = self.entries.conversation(customer, name), self.entries.beside(customer, name)
+        if held is None or beside is None:
             return None
         steps, said = [], next((entry.first for entry in held.entries if entry.first), "")
         for number, entry in enumerate(held.entries):
@@ -302,17 +311,35 @@ class LocalMode:
             said = entry.question or said
             if line is not None:
                 steps.append(line)
-        return self._talk(held) | {"entries": steps, "skip": skip}
+        place, count, newer, older = beside
+        return self._talk(held) | {
+            "entries": steps,
+            "skip": skip,
+            "place": place,
+            "of": count,
+            "newer": None if newer is None else {"customer": newer.customer, "id": newer.id},
+            "older": None if older is None else {"customer": older.customer, "id": older.id},
+        }
 
     def entry(self, customer: str, record_id: str) -> dict[str, Any] | None:
-        """One entry, whole, checked against its fingerprint as it is opened."""
+        """One record, whole, checked against its fingerprint as it is opened: what it says in words, a model call as
+        its turns, the content as it lies in its file where that is not a plain text, and its conversation."""
         held = self.entries.entry(customer, record_id)
         if held is None:
             return None
         state = self.entries.recheck(held) if not held.changed else "changed"
         plaintext = self.entries.plaintext(customer, record_id)
-        whole = None if plaintext is None else words(plaintext)
-        return self._line(held) | {"state": state, "whole": None if whole is None else whole[:WHOLE], "cut": whole is not None and len(whole) > WHOLE}
+        whole, file = None if plaintext is None else words(plaintext), laid_out(plaintext)
+        talk = self.entries.conversation(customer, conversation_of(record_id))
+        return self._line(held) | {
+            "state": state,
+            "whole": None if whole is None else whole[:WHOLE],
+            "cut": whole is not None and len(whole) > WHOLE,
+            "turns": turns(plaintext),
+            "raw": None if file is None else file[:WHOLE],
+            "raw_cut": file is not None and len(file) > WHOLE,
+            "talk": None if talk is None else {"title": talk.title(), "last": talk.last()},
+        }
 
     def sample(self, content: str) -> dict[str, Any]:
         """Record ``content`` as a sample action, through the SDK, as an agent would."""
@@ -337,7 +364,7 @@ class LocalMode:
             used = change["text"].encode("utf-8")
         report = book.verify(record_id, None if salt is None or used is None else Disclosure(salt, used))
         if report is None:
-            return 409, {"error": "this entry is not sealed yet; the local witness seals within a second or two"}
+            return 409, {"error": "this record is not sealed yet; the local witness seals within a second or two"}
         record = book.held(record_id)
         assert record is not None
         what = "a changed copy" if used != plaintext else record.action_type or what_happened(None, plaintext)
@@ -385,7 +412,7 @@ class LocalMode:
 
 
 README = """\
-A Tallwright proof, made in Local Mode for the entry {record_id}.
+A Tallwright proof, made in Local Mode for the record {record_id}.
 
   evidence.json    the record, its place in the log, the signed checkpoint and the witness's attestation
   policy.json      what to trust when reading it: here, Local Mode's own keys on this computer
@@ -475,7 +502,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 made = None
             if made is None:
-                self._send(404, {"error": "no sealed entry by that name"})
+                self._send(404, {"error": "no sealed record by that name"})
             else:
                 self.mode.said(f"{_clock(now())}  proof     downloaded")
                 name = "".join(c if c.isalnum() or c in "-._" else "_" for c in query["record_id"])
@@ -530,7 +557,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/open":
                 where = self.mode.folder(str(asked.get("customer", "")), str(asked.get("record_id", "")))
                 if where is None:
-                    self._send(404, {"error": "no folder for that entry on this computer"})
+                    self._send(404, {"error": "no folder for that record on this computer"})
                 else:
                     open_folder(where)
                     self._send(200, {"opened": str(where)})
