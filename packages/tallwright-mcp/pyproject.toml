@@ -11,7 +11,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-mcp"
-version = "0.1.5"
+version = "0.1.6"
 description = "Tallwright - Cloud Proof for MCP tool calls, by wrapping the client session you already hold"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -36,8 +36,8 @@ dependencies = [
 [project.urls]
 Homepage = "https://www.tallwright.com"
 Documentation = "https://docs.tallwright.com/adapters"
-Source = "https://github.com/tallwright-hq/tallwright-python"
-Issues = "https://github.com/tallwright-hq/tallwright-python/issues"
+Source = "https://github.com/tallwright-hq/tallwright"
+Issues = "https://github.com/tallwright-hq/tallwright/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tallwright_mcp"]

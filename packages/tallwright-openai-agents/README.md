@@ -40,18 +40,21 @@ The explicit form still works, and a run given it is left as it is:
 
 ## What becomes a record
 
-- **Each model call**: the agent, its model, its instructions, the input items and the tools offered, as
-  context the agent received.
+- **Each model call**: the agent, its model, its instructions, the input items and the tools offered, and in
+  the same record what the model answered (`reply`), as context. The last answer of a run is in it too.
 - **Each tool call, before the tool runs**: the tool's name, its call id and its arguments, as an action,
   with the tool's name as its `action_type`.
 - **What the tool returned**, as the agent received it, as context. A tool that raised returns what the
   SDK made of the error for the model, and that is what is recorded.
 - **A handoff** to another agent, as an action with `action_type` `handoff`.
 
-Never recorded: the agent's reasoning or intent. Reasoning items are left out of the input and named in
-`omitted_input_items`; the model's own output is recorded as the next model call receives it. Named
-credential keys (`api_key`, `token`, `authorization`, …) are replaced in arguments, messages and results,
-with each path in `withheld_argument_keys` or `withheld_result_keys`. Pass `redact_keys=` to name more.
+Never recorded: the agent's reasoning or intent. Reasoning items are left out of the input and the answer,
+and named in `omitted_input_items` and `omitted_reply_fields`. Named credential keys (`api_key`, `token`,
+`authorization`, …) are replaced in arguments, messages, answers and results, with each path in
+`withheld_argument_keys`, `withheld_reply_keys` or `withheld_result_keys`. Pass `redact_keys=` to name more.
+
+When a streamed run is stopped before the model has finished, or the model call fails, the record holds what
+the model received, and `reply` is None.
 
 ## Best effort or fail-closed
 

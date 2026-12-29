@@ -41,16 +41,18 @@ The explicit form still works, for an agent made before `init()` or with `init(i
 ## What becomes a record
 
 - **Each model call**: what the model received (system message, messages, the tools offered, the model's
-  name), as context the agent received.
+  name), and in the same record what it answered (`reply`), as context. The last answer of a run is in it
+  too. `reply` is None when the call failed.
 - **Each tool call, before the tool runs**: the tool's name and its arguments, as an action, with the
   tool's name as its `action_type`.
 - **What the tool returned**, or the type of the exception it raised, as context.
 
 Never recorded: the agent's reasoning or intent. LangChain has no hook for intent, and a provider's
 reasoning blocks are left out of what is committed. Messages are projected onto named fields; what was
-left out is named in `omitted_message_fields`, and named credential keys (`api_key`, `token`,
-`authorization`, …) are replaced in arguments, messages and results, with each path in
-`withheld_argument_keys` or `withheld_result_keys`. Pass `redact_keys=` to name more.
+left out is named in `omitted_message_fields` and `omitted_reply_fields`, and named credential keys
+(`api_key`, `token`, `authorization`, …) are replaced in arguments, messages, answers and results, with each
+path in `withheld_argument_keys`, `withheld_reply_keys` or `withheld_result_keys`. Pass `redact_keys=` to name
+more.
 
 ## Best effort or fail-closed
 

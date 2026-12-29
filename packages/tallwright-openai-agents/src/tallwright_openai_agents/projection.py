@@ -105,6 +105,28 @@ def context_payload(
     }
 
 
+def answered_by(agent: Any) -> dict[str, Any]:
+    """The agent and its model, for an answer whose request is not at hand."""
+    return {"agent": _named(agent), "model": _model(agent)}
+
+
+def unread() -> dict[str, Any]:
+    """The reply fields of a model call whose answer never came: it raised, or the run was stopped."""
+    return {"reply": None, "withheld_reply_keys": [], "omitted_reply_fields": []}
+
+
+def reply_payload(response: Any, keys: frozenset[str] = CREDENTIAL_KEYS) -> dict[str, Any]:
+    """What the model answered: each item of its output, projected as an input item is (a reasoning item left out,
+    and where it was named). The fields are those of ``tallwright_cloud.providers``, for the client called directly.
+    """
+    projected = [project_item(item, keys, path=f"reply[{i}]") for i, item in enumerate(response.output)]
+    return {
+        "reply": [item for item, _, _ in projected],
+        "withheld_reply_keys": sorted({p for _, paths, _ in projected for p in paths}),
+        "omitted_reply_fields": [f"reply[{i}].{kind}" for i, (_, _, kind) in enumerate(projected) if kind],
+    }
+
+
 def action_payload(context: Any, agent: Any, tool: Any, keys: frozenset[str] = CREDENTIAL_KEYS) -> tuple[dict[str, Any], str]:
     """The call before it runs, with named credential arguments withheld; the tool's name, its kind of action."""
     name = getattr(context, "tool_name", None) or _named(tool) or type(tool).__name__

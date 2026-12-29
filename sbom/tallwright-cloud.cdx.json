@@ -313,12 +313,12 @@
         {
           "comment": "from pyproject urls: Issues",
           "type": "issue-tracker",
-          "url": "https://github.com/tallwright-hq/tallwright-python/issues"
+          "url": "https://github.com/tallwright-hq/tallwright/issues"
         },
         {
           "comment": "from pyproject urls: Source",
           "type": "other",
-          "url": "https://github.com/tallwright-hq/tallwright-python"
+          "url": "https://github.com/tallwright-hq/tallwright"
         },
         {
           "comment": "from pyproject urls: Homepage",
@@ -336,7 +336,7 @@
       ],
       "name": "tallwright-cloud",
       "type": "library",
-      "version": "1.0.0rc19"
+      "version": "1.0.0rc20"
     },
     "properties": [
       {

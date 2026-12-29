@@ -1,5 +1,17 @@
 # Changelog
 
+## tallwright-cloud 1.0.0rc20, tallwright-langgraph 0.1.5, tallwright-mcp 0.1.6, tallwright-openai-agents 0.1.6, tallwright-otel 0.1.10
+
+`pip install tallwright-cloud==1.0.0rc20`. `tallwright-core` 0.1.3 and `tallwright-verifier` 0.1.3 are unchanged.
+
+- LangGraph and the OpenAI Agents SDK: what the model answered is recorded (`reply`), in the same record as what
+  it was asked. The last answer of a run was missing before, because no next model call carried it. Upgrade with
+  `pip install -U "tallwright-cloud[langgraph]"` or `"tallwright-cloud[openai-agents]"`; your code stays as it is.
+- With both, a model call is recorded when its answer is there, not before the call. One that fails is recorded
+  with `reply` None. So is a streamed run of the OpenAI Agents SDK that is stopped before the model has finished.
+- The packages name the public repository by its address of today, `tallwright-hq/tallwright`. For `tallwright-mcp`
+  and `tallwright-otel` that is the only change.
+
 ## tallwright-cloud 1.0.0rc19, tallwright-core 0.1.3, tallwright-verifier 0.1.3
 
 `pip install tallwright-cloud==1.0.0rc19`. `tallwright-langgraph` 0.1.4, `tallwright-mcp` 0.1.5,

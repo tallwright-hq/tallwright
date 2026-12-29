@@ -11,7 +11,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-otel"
-version = "0.1.9"
+version = "0.1.10"
 description = "Tallwright - Cloud Proof for OpenTelemetry GenAI spans, as a span processor"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,8 +38,8 @@ dependencies = [
 [project.urls]
 Homepage = "https://www.tallwright.com"
 Documentation = "https://docs.tallwright.com/adapters"
-Source = "https://github.com/tallwright-hq/tallwright-python"
-Issues = "https://github.com/tallwright-hq/tallwright-python/issues"
+Source = "https://github.com/tallwright-hq/tallwright"
+Issues = "https://github.com/tallwright-hq/tallwright/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tallwright_otel"]

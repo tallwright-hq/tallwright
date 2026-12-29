@@ -15,7 +15,7 @@ name = "tallwright-cloud"
 # A release candidate first, and 1.0.0 once it has been used for real. While it is the only release, a
 # plain `pip install tallwright-cloud` installs it: pip leaves a pre-release out only when a final release
 # matches. `__version__` and the User-Agent say the same.
-version = "1.0.0rc19"
+version = "1.0.0rc20"
 description = "Tallwright - Cloud Proof from Python: the content stays with you, a salted address is recorded"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,8 +40,8 @@ dependencies = [
 # `pip install "tallwright-cloud[langgraph]"`. Each is a package of its own, released with this one, and
 # installed only when its extra is asked for; the OpenAI and Anthropic clients need none.
 [project.optional-dependencies]
-langgraph = ["tallwright-langgraph>=0.1.4"]
-openai-agents = ["tallwright-openai-agents>=0.1.4"]
+langgraph = ["tallwright-langgraph>=0.1.5"]
+openai-agents = ["tallwright-openai-agents>=0.1.6"]
 mcp = ["tallwright-mcp>=0.1.5"]
 otel = ["tallwright-otel>=0.1.8"]
 # Evidence in a bucket of your own (`TALLWRIGHT_EVIDENCE=s3://bucket/prefix`), through boto3: conditional writes
@@ -57,8 +57,8 @@ dev = ["tallwright-verifier>=0.1.2,<0.2"]
 [project.urls]
 Homepage = "https://www.tallwright.com"
 Documentation = "https://docs.tallwright.com/python"
-Source = "https://github.com/tallwright-hq/tallwright-python"
-Issues = "https://github.com/tallwright-hq/tallwright-python/issues"
+Source = "https://github.com/tallwright-hq/tallwright"
+Issues = "https://github.com/tallwright-hq/tallwright/issues"
 
 [project.scripts]
 tallwright-cloud = "tallwright_cloud.cli:main"

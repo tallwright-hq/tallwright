@@ -208,6 +208,26 @@ def model_payload(request: ModelRequest, keys: frozenset[str] = CREDENTIAL_KEYS)
     }
 
 
+def unread() -> dict[str, Any]:
+    """The reply fields of a model call that raised: there is no answer to read."""
+    return {"reply": None, "withheld_reply_keys": [], "omitted_reply_fields": []}
+
+
+def reply_payload(answer: Any, keys: frozenset[str] = CREDENTIAL_KEYS) -> dict[str, Any]:
+    """What the model answered: each message of the answer, projected as a message it receives is. The fields are
+    those of ``tallwright_cloud.providers``, for the client called directly.
+
+    A handler gives a ``ModelResponse``, one with a command beside it, or the message itself: LangChain takes each.
+    """
+    answer = getattr(answer, "model_response", answer)
+    projected = [project_message(m, keys) for m in ([answer] if isinstance(answer, BaseMessage) else answer.result)]
+    return {
+        "reply": [m for m, _, _ in projected],
+        "withheld_reply_keys": sorted({f"reply[{i}].{p}" for i, (_, paths, _) in enumerate(projected) for p in paths}),
+        "omitted_reply_fields": [f"reply[{i}].{name}" for i, (_, _, names) in enumerate(projected) for name in names],
+    }
+
+
 def action_payload(request: ToolCallRequest, keys: frozenset[str] = CREDENTIAL_KEYS) -> tuple[dict[str, Any], str]:
     """The call, with named credential arguments replaced and the paths where they were; the tool's name."""
     call = request.tool_call
