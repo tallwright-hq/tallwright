@@ -1,5 +1,16 @@
 # Changelog
 
+## tallwright-cloud 1.0.0rc21, tallwright-langgraph 0.1.6, tallwright-mcp 0.1.7, tallwright-openai-agents 0.1.7, tallwright-otel 0.1.11
+
+`pip install tallwright-cloud==1.0.0rc21`. `tallwright-core` 0.1.3 and `tallwright-verifier` 0.1.3 are unchanged.
+
+- **Upgrade if you pass `redact_keys=`.** The keys you name are now withheld beside the credential keys (`api_key`,
+  `password`, `token` and the others). Before, they took their place, so naming `iban` alone left a password in the
+  content your evidence keeps. Check what was recorded that way before you disclose it. Nothing of it was sent to
+  Tallwright.
+- `redact_keys=` takes a name in any letter case. One with a capital letter matched nothing before.
+- `tallwright-openai-agents`: the README says when a handoff is reported: after its own callback has run.
+
 ## tallwright-cloud 1.0.0rc20, tallwright-langgraph 0.1.5, tallwright-mcp 0.1.6, tallwright-openai-agents 0.1.6, tallwright-otel 0.1.10
 
 `pip install tallwright-cloud==1.0.0rc20`. `tallwright-core` 0.1.3 and `tallwright-verifier` 0.1.3 are unchanged.

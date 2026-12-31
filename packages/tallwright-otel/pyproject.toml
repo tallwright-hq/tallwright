@@ -11,7 +11,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-otel"
-version = "0.1.10"
+version = "0.1.11"
 description = "Tallwright - Cloud Proof for OpenTelemetry GenAI spans, as a span processor"
 readme = "README.md"
 requires-python = ">=3.11"

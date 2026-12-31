@@ -37,7 +37,7 @@ from __future__ import annotations
 import contextvars
 import logging
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Set
 from typing import Any
 
 from agents import RunHooks
@@ -86,8 +86,9 @@ class TallwrightHooks(RunHooks[Any]):
     Hand it ``client``, a :class:`~tallwright_cloud.Tallwright` built by you, or ``client_for``, which gives
     one per run when one process serves many end customers (``Environments.client``). It never builds a
     client and never reads a key. ``actor_authority`` is the role or rule the agent's actions run under,
-    never a person; it is set on actions only. ``redact_keys`` names the keys withheld from arguments,
-    messages and results, with the path of each recorded. A run takes one ``hooks``: to add your own,
+    never a person; it is set on actions only. The values of the credential keys
+    (``CREDENTIAL_KEYS``) are withheld from arguments, messages and results, with the path of each recorded;
+    ``redact_keys`` names more, in any letter case. A run takes one ``hooks``: to add your own,
     subclass this and call ``super()`` in each hook you override.
     """
 
@@ -98,7 +99,7 @@ class TallwrightHooks(RunHooks[Any]):
         client_for: ClientFor | None = None,
         fail_closed: bool = False,
         actor_authority: str | None = None,
-        redact_keys: frozenset[str] = CREDENTIAL_KEYS,
+        redact_keys: Set[str] = frozenset(),
     ) -> None:
         if (client is None) == (client_for is None):
             raise TypeError("hand the hooks a client or a client_for, and not both")
@@ -106,7 +107,7 @@ class TallwrightHooks(RunHooks[Any]):
         self._client_for = client_for
         self._fail_closed = fail_closed
         self._authority = actor_authority
-        self._keys = redact_keys
+        self._keys = CREDENTIAL_KEYS | {key.lower() for key in redact_keys}
         #: The clients these hooks have handed events to, so ``pending`` and ``flush`` reach each.
         self._used: dict[int, Tallwright] = {} if client is None else {id(client): client}
         #: The model calls that wait for their answer, by the run's context and the agent: one at a time for each.

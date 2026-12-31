@@ -67,9 +67,10 @@ capture that fails is logged by its type, never with content, the run goes on, a
 TallwrightHooks(tallwright.recorder, fail_closed=True, actor_authority="role:payments-agent")
 ```
 
-With `fail_closed=True`, each tool call and handoff is handed to `client.acapture` before it happens, and a
+With `fail_closed=True`, each tool call is handed to `client.acapture` before it happens, and a
 capture Tallwright did not confirm stops the tool: `Runner.run` raises it, wrapped in the SDK's
-`UserError`. A regulated deployment sets it, passing these hooks to the run as `hooks=`, which `init()`
+`UserError`. A handoff is reported after its own callback has run: one that is not confirmed ends the run with
+`NotConfirmed` before the next agent starts. A regulated deployment sets it, passing these hooks to the run as `hooks=`, which `init()`
 then leaves as they are. `actor_authority` names the role or rule the agent's actions run under, never
 a person.
 

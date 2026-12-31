@@ -112,7 +112,7 @@ What the SDK promises, and the test that holds each promise: [Guarantees](https:
 ## Install
 
 ```bash
-pip install tallwright-cloud==1.0.0rc20
+pip install tallwright-cloud==1.0.0rc21
 ```
 
 Python 3.11, 3.12 or 3.13. This is a release candidate: pin the version as shown.

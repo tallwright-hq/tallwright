@@ -26,6 +26,7 @@ outcome, or the type of what it raised, as context.
 from __future__ import annotations
 
 import logging
+from collections.abc import Set
 from typing import Any, TypeVar
 
 from tallwright_cloud import Tallwright, handoff, hub
@@ -59,7 +60,7 @@ def instrument(
     server: str,
     fail_closed: bool = False,
     actor_authority: str | None = None,
-    redact_keys: frozenset[str] = CREDENTIAL_KEYS,
+    redact_keys: Set[str] = frozenset(),
 ) -> S:
     """Wrap ``session.call_tool`` so every call and its outcome is handed to ``client``; returns ``session``.
 
@@ -69,7 +70,8 @@ def instrument(
     and sends it, so the call waits for neither (``tallwright_cloud.handoff``); a failure is logged by its
     type while the call goes on; with ``fail_closed=True`` the call is handed to ``client.capture`` before it
     is made, and a capture the door did not confirm raises before the tool is called. ``actor_authority``
-    names the role or rule the calls run under, never a person. Instrumenting twice changes nothing, but for a
+    names the role or rule the calls run under, never a person. The values of the credential keys
+    (``CREDENTIAL_KEYS``) are withheld, and ``redact_keys`` names more, in any letter case. Instrumenting twice changes nothing, but for a
     session ``tallwright_cloud.init()`` instrumented: what is asked here replaces what it chose.
     """
     return _instrument(
@@ -87,7 +89,7 @@ def instrument_automatically(session: S, *, client: Tallwright, server: str) -> 
     """:func:`instrument` as ``tallwright_cloud.init()`` does it: a session instrumented by hand is left as it is,
     and one instrumented here is instrumented again by :func:`instrument` called by hand, with what it asks."""
     return _instrument(
-        session, client=client, server=server, fail_closed=False, actor_authority=None, redact_keys=CREDENTIAL_KEYS, automatic=True
+        session, client=client, server=server, fail_closed=False, actor_authority=None, redact_keys=frozenset(), automatic=True
     )
 
 
@@ -98,9 +100,10 @@ def _instrument(
     server: str,
     fail_closed: bool,
     actor_authority: str | None,
-    redact_keys: frozenset[str],
+    redact_keys: Set[str],
     automatic: bool,
 ) -> S:
+    keys = CREDENTIAL_KEYS | {key.lower() for key in redact_keys}
     original = getattr(session, "call_tool", None)
     if original is None:
         raise NotInstrumentable(
@@ -129,14 +132,14 @@ def _instrument(
 
     async def call_tool(name: str, args: dict[str, Any] | None = None, *more: Any, **kw: Any) -> Any:
         # Handed over BEFORE the call, so a tool that never returns still leaves its request recorded.
-        await hand("an MCP tool call", arguments(name, server, args, redact_keys), action_type(name))
+        await hand("an MCP tool call", arguments(name, server, args, keys), action_type(name))
         try:
             result = await original(name, args, *more, **kw)
         except BaseException as exc:
             # The failure IS the outcome; it is recorded, then it propagates unchanged.
             await hand("an MCP tool's error", failure(name, server, type(exc).__name__), None)
             raise
-        await hand("an MCP tool's result", outcome(name, server, result, redact_keys), None)
+        await hand("an MCP tool's result", outcome(name, server, result, keys), None)
         return result
 
     setattr(call_tool, _MARK, True)

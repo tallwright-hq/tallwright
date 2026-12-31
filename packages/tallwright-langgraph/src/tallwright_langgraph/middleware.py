@@ -37,7 +37,7 @@ one does, so this is a requirement on the deployment that the library cannot enf
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Set
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, ToolCallRequest
@@ -62,8 +62,9 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
     never builds a client and never reads a key: the key and where evidence lives are yours.
 
     ``actor_authority`` is the role or rule the agent's actions run under (``role:payments-agent``), never
-    a person; it is set on actions only. ``redact_keys`` names the keys whose values are withheld from
-    tool arguments, messages and results, with the path of each recorded.
+    a person; it is set on actions only. The values of the credential keys (``CREDENTIAL_KEYS``)
+    are withheld from tool arguments, messages and results, with the path of each recorded; ``redact_keys``
+    names more, in any letter case.
     """
 
     def __init__(
@@ -73,7 +74,7 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
         client_for: ClientFor | None = None,
         fail_closed: bool = False,
         actor_authority: str | None = None,
-        redact_keys: frozenset[str] = CREDENTIAL_KEYS,
+        redact_keys: Set[str] = frozenset(),
     ) -> None:
         super().__init__()
         if (client is None) == (client_for is None):
@@ -82,7 +83,7 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
         self._client_for = client_for
         self._fail_closed = fail_closed
         self._authority = actor_authority
-        self._keys = redact_keys
+        self._keys = CREDENTIAL_KEYS | {key.lower() for key in redact_keys}
         #: The clients this middleware has handed events to, so ``pending`` and ``flush`` reach each.
         self._used: dict[int, Tallwright] = {} if client is None else {id(client): client}
 

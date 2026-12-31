@@ -47,6 +47,7 @@ import os
 import threading
 import time
 from collections import deque
+from collections.abc import Set
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -162,16 +163,17 @@ class TallwrightSpanProcessor(SpanProcessor):
     records are made of and returns; one thread of the processor's own hands each event to
     ``client.submit``, in the order the spans ended. A failure is logged by its type, never with content,
     and the next span is recorded all the same. ``actor_authority`` names the role or rule the actions run
-    under, never a person. Call :meth:`force_flush` at the end of a run, or shut the provider down: both
+    under, never a person. ``redact_keys`` names keys whose values are withheld beside the credential keys
+    (``CREDENTIAL_KEYS``), in any letter case. Call :meth:`force_flush` at the end of a run, or shut the provider down: both
     wait for the queue, then for the client.
     """
 
     def __init__(
-        self, client: Tallwright, *, actor_authority: str | None = None, redact_keys: frozenset[str] = CREDENTIAL_KEYS
+        self, client: Tallwright, *, actor_authority: str | None = None, redact_keys: Set[str] = frozenset()
     ) -> None:
         self._client = client
         self._authority = actor_authority
-        self._keys = redact_keys
+        self._keys = CREDENTIAL_KEYS | {key.lower() for key in redact_keys}
         self._size = QUEUE_SIZE
         #: The spans of this provider that have started and not ended, by span id: where a model call is made,
         #: its span's ancestors are looked up here (:meth:`covers`).
@@ -413,7 +415,7 @@ def install(
     client: Tallwright,
     *,
     actor_authority: str | None = None,
-    redact_keys: frozenset[str] = CREDENTIAL_KEYS,
+    redact_keys: Set[str] = frozenset(),
 ) -> TallwrightSpanProcessor:
     """Add a :class:`TallwrightSpanProcessor` to ``provider``; the processor. Refuses a sampler that can drop.
 

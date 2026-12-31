@@ -9,6 +9,40 @@ decides when to hand the client an event and what content to hand it, and nothin
 the evidence, sending, sending again and the receipt are the SDK's
 ([the adapter contract](https://docs.tallwright.com/adapters)).
 
+## Try it, without an account
+
+```bash
+pip install "tallwright-cloud[local,langgraph]" langchain-openai
+```
+
+Save this as `agent.py`:
+
+```python
+import tallwright_cloud as tallwright
+tallwright.init(key="local")  # first, before your agent framework is imported
+
+from langchain.agents import create_agent
+
+def refund(order: str, amount: str) -> str:
+    """Refund an order."""
+    return f"Refunded {amount} for order {order}"
+
+agent = create_agent("openai:gpt-4o-mini", tools=[refund])
+question = "Order 8812 arrived broken. Refund the 120 EUR."
+agent.invoke({"messages": [{"role": "user", "content": question}]})
+tallwright.flush()  # before the program ends: send what is left
+```
+
+Run it with your own model key in `OPENAI_API_KEY`, then open what it recorded:
+
+```bash
+python agent.py
+tallwright-cloud local
+```
+
+This is Local Mode: it is free, runs on your computer and sends nothing to Tallwright. It shows you when a
+record was changed. To anyone else it proves nothing, because every key is on your computer.
+
 ## Use it
 
 ```bash
@@ -26,9 +60,9 @@ agent.invoke({"messages": [{"role": "user", "content": "Refund ticket 8812"}]})
 tallwright.flush()  # before the program ends: wait for what is still being sent
 ```
 
-That installs this package beside the SDK, and there is nothing else to add. `TALLWRIGHT_KEY` is your
-account's recording key, as in the [quickstart](https://docs.tallwright.com/quickstart), read from the
-environment or from `.env`. `init()` finds LangGraph and this package, and every
+That installs this package beside the SDK, and there is nothing else to add. `TALLWRIGHT_KEY` is `local`
+for Local Mode or your account's recording key, as in the [quickstart](https://docs.tallwright.com/quickstart),
+read from the environment or from `.env`. `init()` finds LangGraph and this package, and every
 agent `create_agent` makes from then on gets `TallwrightMiddleware`, last in its middleware list, unless
 the list has one already. `create_agent` imported before `init()` is the function as it was, which is why
 `init()` comes first. The middleware records with `tallwright.recorder`, the current customer's client:

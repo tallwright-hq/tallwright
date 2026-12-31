@@ -12,7 +12,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-langgraph"
-version = "0.1.5"
+version = "0.1.6"
 description = "Tallwright - Cloud Proof for LangChain/LangGraph v1 agents, as one middleware"
 readme = "README.md"
 requires-python = ">=3.11"
