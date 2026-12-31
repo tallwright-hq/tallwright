@@ -38,6 +38,16 @@ calls are these hooks' to record.
 The explicit form still works, and a run given it is left as it is:
 `Runner.run(agent, prompt, hooks=TallwrightHooks(tallwright.recorder))`.
 
+## One conversation, one session
+
+```python
+await Runner.run(agent, message, session=SQLiteSession("call-4711"))
+```
+
+Runs given the same `session=`, `conversation_id=` or `RunConfig(group_id=…)`, for one customer, are one session,
+in one process. The id itself is not recorded. A run without one, or inside `tallwright.session()`, stays in the
+session it is in.
+
 ## What becomes a record
 
 - **Each model call**: the agent, its model, its instructions, the input items and the tools offered, and in
@@ -51,7 +61,14 @@ The explicit form still works, and a run given it is left as it is:
 Never recorded: the agent's reasoning or intent. Reasoning items are left out of the input and the answer,
 and named in `omitted_input_items` and `omitted_reply_fields`. Named credential keys (`api_key`, `token`,
 `authorization`, …) are replaced in arguments, messages, answers and results, with each path in
-`withheld_argument_keys`, `withheld_reply_keys` or `withheld_result_keys`. Pass `redact_keys=` to name more.
+`withheld_argument_keys`, `withheld_reply_keys` or `withheld_result_keys`. Pass `redact_keys=` to name more
+keys. It replaces the value under a key, and nothing inside a text:
+
+```python
+from tallwright_openai_agents import TallwrightHooks
+
+await Runner.run(agent, prompt, hooks=TallwrightHooks(tallwright.recorder, redact_keys={"iban"}))
+```
 
 When a streamed run is stopped before the model has finished, or the model call fails, the record holds what
 the model received, and `reply` is None.
@@ -70,7 +87,8 @@ TallwrightHooks(tallwright.recorder, fail_closed=True, actor_authority="role:pay
 With `fail_closed=True`, each tool call is handed to `client.acapture` before it happens, and a
 capture Tallwright did not confirm stops the tool: `Runner.run` raises it, wrapped in the SDK's
 `UserError`. A handoff is reported after its own callback has run: one that is not confirmed ends the run with
-`NotConfirmed` before the next agent starts. A regulated deployment sets it, passing these hooks to the run as `hooks=`, which `init()`
+`NotConfirmed` before the next agent starts. The action's record is kept and sent later, so a second one, such as
+`stopped:refund`, says that it did not happen. A regulated deployment sets it, passing these hooks to the run as `hooks=`, which `init()`
 then leaves as they are. `actor_authority` names the role or rule the agent's actions run under, never
 a person.
 

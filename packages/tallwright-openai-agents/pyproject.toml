@@ -11,7 +11,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tallwright-openai-agents"
-version = "0.1.7"
+version = "0.1.8"
 description = "Tallwright - Cloud Proof for OpenAI Agents SDK runs, as the SDK's run hooks"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -30,9 +30,10 @@ classifiers = [
 ]
 dependencies = [
     "tallwright-core==0.1.*,>=0.1.1",
-    "tallwright-cloud>=1.0.0rc16,<2",
-    # The run hooks this adapter is tested on: RunHooks with on_tool_start seeing ToolContext.tool_arguments.
-    "openai-agents>=0.24,<0.25",
+    "tallwright-cloud>=1.0.0rc22,<2",
+    # RunHooks with on_tool_start seeing ToolContext.tool_arguments. No upper bound below 1: a customer has the
+    # newest one, and a bound would hand them an old release of ours. Tried with 0.24 to 0.30.
+    "openai-agents>=0.24,<1",
 ]
 
 [project.urls]

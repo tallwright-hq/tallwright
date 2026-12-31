@@ -29,7 +29,8 @@ SDK's own (``tallwright_cloud.handoff``), which keeps its evidence and sends it,
 the disk nor the network, an evidence bucket's included; a failure is logged by its type, never with
 content, and the run goes on. With ``fail_closed=True`` an action is handed
 to ``client.acapture`` before the tool runs, and a capture the door did not confirm stops the tool: the
-SDK raises it out of ``Runner.run`` wrapped in its ``UserError``. Any other failure raises too.
+SDK raises it out of ``Runner.run`` wrapped in its ``UserError``. Any other failure raises too. The action's
+record is sent later, so a second one says that it was not taken (``stopped:refund``, ``handoff.stopped``).
 """
 
 from __future__ import annotations
@@ -141,7 +142,11 @@ class TallwrightHooks(RunHooks[Any]):
             if not self._fail_closed:
                 handoff.hand(what, hub.bound(client), lambda: [(content, action_type)], self._authority)
             elif action_type is not None:
-                await client.acapture(content, action_type=action_type, actor_authority=self._authority)
+                try:
+                    await client.acapture(content, action_type=action_type, actor_authority=self._authority)
+                except BaseException as unconfirmed:
+                    handoff.stopped(hub.bound(client), content, action_type, unconfirmed, self._authority)
+                    raise
             else:
                 await client.asubmit(content)
         except Exception as failed:  # noqa: BLE001 - best effort must not stop the run, and says so

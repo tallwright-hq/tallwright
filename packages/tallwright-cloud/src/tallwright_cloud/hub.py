@@ -48,7 +48,7 @@ from typing import Any
 from . import auto, envfile, handoff, local, store
 from .client import Capture, Problem, Tallwright
 from .errors import EvidenceError, TallwrightOff
-from .ids import Session, agent_named, checked_ref, current_agent, current_session
+from .ids import Session, agent_named, checked_ref, conversations, current_agent, current_session
 from .onekey import NAME_LIMIT, Customers, display_name, is_record_key
 from .sender import Flushed
 from .store import EvidenceStore
@@ -320,8 +320,12 @@ def agent(agent_id: str | int | None) -> Iterator[None]:
 
 
 @contextmanager
-def session() -> Iterator[str]:
+def session(conversation: object = None) -> Iterator[str]:
     """Everything recorded inside this block is one run: one conversation, one request, one job.
+
+    ``conversation`` is your own id for it, when it goes on over several blocks (a chat answered request by
+    request): every block with the same id and the same customer is one session, in this process. The id itself is
+    not recorded. Without it, each block is a session of its own.
 
     A server that answers many conversations in one process records them all in one session otherwise, and the
     backoffice shows a run per session (Langfuse groups traces into sessions the same way). Inside, records are
@@ -329,15 +333,28 @@ def session() -> Iterator[str]:
     Yields the session's name, which is in the name of every record made inside. While Tallwright is off it
     changes nothing anybody sees.
 
-        with tallwright.session():
-            answer(conversation)
+        with tallwright.session(conversation_id):
+            answer(message)
     """
-    started = Session()
+    named = "" if conversation is None else str(conversation)
+    started = conversations.of(_customer.get(), named) if named else Session()
     token = current_session.set(started)
     try:
         yield started.name
     finally:
         current_session.reset(token)
+
+
+@contextmanager
+def session_unless_started(conversation: object) -> Iterator[None]:
+    """For an integration whose framework knows the conversation (LangGraph's ``thread_id``): what is recorded
+    inside is that conversation's session, unless your code started one with :func:`session`. Without an id, or
+    while Tallwright is off, it changes nothing."""
+    if _off is not None or current_session.get() is not None or conversation is None or not str(conversation):
+        yield
+        return
+    with session(conversation):
+        yield
 
 
 def set_customer(ref: str | None, name: str | None = None, *, agent: str | int | None = None) -> None:

@@ -6,7 +6,7 @@ is installed when the SDK starts. Here each framework's integration lives in its
 as an extra of this one (``pip install "tallwright-cloud[langgraph]"``…), and each package says how it turns
 itself on, in a function
 called ``auto``. This module only finds them: a framework that is installed, with its integration beside
-it, is turned on; one without its integration is named in the log with the line that installs it. The
+it, is turned on; one the program uses without its integration is named in a warning with the line that installs it. The
 OpenAI and Anthropic clients, called directly by an agent built without a framework, are recorded by this
 package itself (``providers``), whenever the client is installed.
 
@@ -56,6 +56,10 @@ KNOWN: tuple[tuple[str, str, str], ...] = (
 TRIGGERS = {"tallwright-langgraph": "langchain.agents", "tallwright-otel": "opentelemetry.sdk.trace"}
 
 
+#: Integrations whose framework other packages bring along: that it is there does not say the program uses it.
+BROUGHT_ALONG = frozenset({"tallwright-mcp", "tallwright-otel"})
+
+
 def install_line(package: str) -> str:
     """The line that installs an integration: this package with it as its extra, as ``sentry-sdk[fastapi]``."""
     return f'pip install "{BUILT_IN}[{package.removeprefix("tallwright-")}]"'
@@ -93,7 +97,10 @@ def enable(recorder: Any) -> tuple[str, ...]:
         if not _installed(framework):
             continue
         if not _installed(module):
-            LOG.info("%s is installed and not recorded: %s, and init() turns it on", framework, install_line(package))
+            if package in BROUGHT_ALONG:
+                LOG.info("%s is installed and not recorded: %s, and init() turns it on", framework, install_line(package))
+            else:
+                imports.when_imported(TRIGGERS.get(package, framework), functools.partial(_not_recorded, package))
             continue
         name = framework if package == BUILT_IN else package
         trigger = TRIGGERS.get(package, framework)
@@ -104,6 +111,17 @@ def enable(recorder: Any) -> tuple[str, ...]:
         imports.when_imported(trigger, functools.partial(_on_import, package, module, recorder))
         on.append(name)
     return tuple(on)
+
+
+def _not_recorded(package: str, framework: ModuleType) -> None:
+    """Said once the program imports a framework whose integration is missing: installed alone, it may be unused."""
+    if package == "tallwright-openai-agents" and not hasattr(framework, "Runner"):
+        return  # the program's own package named `agents`
+    LOG.warning(
+        "NOT RECORDED: this program uses %s, and what records it is not installed. %s, and init() turns it on",
+        framework.__name__,
+        install_line(package),
+    )
 
 
 def _on_import(package: str, module: str, recorder: Any, _framework: ModuleType) -> None:

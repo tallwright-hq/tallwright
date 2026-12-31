@@ -28,6 +28,7 @@ from typing import Any
 from tallwright_core.hashing import opens_address
 from tallwright_core.schema import Record
 
+from ..handoff import STOPPED
 from .ledger import DEPLOYED, Book, Ledger, now
 
 #: How the record ids of the simulated agent's entries begin, so they are never counted as an agent's.
@@ -100,6 +101,8 @@ def words(plaintext: bytes) -> str:
     held = content_of(plaintext)
     if not isinstance(held.get("tool"), str):
         return plaintext.decode("utf-8", errors="replace")
+    if isinstance(not_run := held.get("not_run"), str):
+        return not_run
     if "result" in held or "error" in held:
         return _returned(held.get("result", held.get("error")))
     return _given(held.get("arguments", held.get("args")))
@@ -228,8 +231,10 @@ def preview(plaintext: bytes | None, limit: int = 240) -> str | None:
 
 
 def what_happened(record_action: str | None, plaintext: bytes | None) -> str:
-    """The kind of entry, as the backoffice names it: a tool call, what a tool returned, an AI step, or context
-    the agent received."""
+    """The kind of entry: a tool call, one that was stopped before it ran, what a tool returned, an AI step, or
+    context the agent received."""
+    if record_action and record_action.startswith(STOPPED):
+        return f"Not run · {record_action.removeprefix(STOPPED)}"
     if record_action:
         return f"Tool call · {record_action}"
     held = content_of(plaintext)

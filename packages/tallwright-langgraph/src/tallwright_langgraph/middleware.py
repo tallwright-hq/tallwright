@@ -16,6 +16,7 @@ receipt are the client's; the projection is :mod:`tallwright_langgraph.projectio
   customer stands, has no next model call to carry it. A call that raised is recorded with ``reply`` None.
 - ``wrap_tool_call``: the tool and its arguments BEFORE it runs, as an action (``ACTION_TRIGGERED``,
   ``action_type`` = the tool's name); then what it returned, or the type of what it raised, as context.
+- What is recorded under one ``thread_id`` is one conversation, in this process (``tallwright.session``).
 - The agent's reasoning or intent is never recorded: LangChain has no hook for intent, and a
   provider's reasoning blocks are left out of the projection.
 - The model call runs inside ``tallwright_cloud.hub.recorded_by("langgraph")``: the OpenAI or Anthropic
@@ -25,7 +26,8 @@ receipt are the client's; the projection is :mod:`tallwright_langgraph.projectio
 the SDK's own (``tallwright_cloud.handoff``), which keeps its evidence and sends it, so the agent waits
 for neither the disk nor the network, an evidence bucket's included; a failure is logged by its type,
 never with content, and the agent keeps serving. With ``fail_closed=True`` an action is handed to ``client.capture`` before the tool runs, and a
-capture the door did not confirm raises before the tool runs; any other failure raises too.
+capture the door did not confirm raises before the tool runs; any other failure raises too. The action's record
+is sent later, so a second one says that the tool was not called (``stopped:refund``, ``handoff.stopped``).
 
 **Install it LAST in** ``middleware=[...]``. LangChain composes middleware outermost first, and this one
 records the tool call before calling the handler. A middleware listed after it runs inside it and may
@@ -38,9 +40,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable, Set
+from contextlib import AbstractContextManager
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, ToolCallRequest
+from langgraph.config import get_config
 from tallwright_cloud import Flushed, Tallwright, handoff, hub
 from tallwright_cloud.hub import recorded_by
 from tallwright_core.redact import CREDENTIAL_KEYS
@@ -52,6 +56,16 @@ LOG = logging.getLogger("tallwright_langgraph")
 #: Gives the client of the Environment a run records into, from that run's LangGraph ``runtime``: its
 #: ``context`` is what your code passed as ``invoke(..., context=...)``.
 ClientFor = Callable[[Any], Tallwright]
+
+
+def _its_conversation() -> AbstractContextManager[None]:
+    """The conversation this step belongs to: the ``thread_id`` the agent was invoked with, which is how LangGraph
+    itself names one. A step without one, or inside ``tallwright.session()``, stays where it is."""
+    try:
+        thread = (get_config().get("configurable") or {}).get("thread_id")
+    except RuntimeError:  # not inside a graph
+        thread = None
+    return hub.session_unless_started(thread)
 
 
 class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddleware is untyped
@@ -121,7 +135,11 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
             if not self._fail_closed:
                 handoff.hand(what, hub.bound(client), lambda: [(content, action_type)], self._authority)
             elif action_type is not None:
-                client.capture(content, action_type=action_type, actor_authority=self._authority)
+                try:
+                    client.capture(content, action_type=action_type, actor_authority=self._authority)
+                except BaseException as unconfirmed:
+                    handoff.stopped(hub.bound(client), content, action_type, unconfirmed, self._authority)
+                    raise
             else:
                 client.submit(content)
         except Exception as failed:  # noqa: BLE001 - best effort must not stop the agent, and says so
@@ -134,7 +152,11 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
             if not self._fail_closed:
                 handoff.hand(what, hub.bound(client), lambda: [(content, action_type)], self._authority)
             elif action_type is not None:
-                await client.acapture(content, action_type=action_type, actor_authority=self._authority)
+                try:
+                    await client.acapture(content, action_type=action_type, actor_authority=self._authority)
+                except BaseException as unconfirmed:
+                    handoff.stopped(hub.bound(client), content, action_type, unconfirmed, self._authority)
+                    raise
             else:
                 await client.asubmit(content)
         except Exception as failed:  # noqa: BLE001 - best effort must not stop the agent, and says so
@@ -161,51 +183,55 @@ class TallwrightMiddleware(AgentMiddleware):  # type: ignore[misc]  # AgentMiddl
             self._failed("a model call", failed, stops=False)
 
     def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
-        asked = self._asked(request)
-        try:
-            with recorded_by("langgraph"):
-                answer = handler(request)
-        except BaseException:
-            self._raised(request.runtime, asked)
-            raise
-        if asked is not None:
-            self._record(request.runtime, "a model call", lambda: ({**asked, **reply_payload(answer, self._keys)}, None))
-        return answer
+        with _its_conversation():
+            asked = self._asked(request)
+            try:
+                with recorded_by("langgraph"):
+                    answer = handler(request)
+            except BaseException:
+                self._raised(request.runtime, asked)
+                raise
+            if asked is not None:
+                self._record(request.runtime, "a model call", lambda: ({**asked, **reply_payload(answer, self._keys)}, None))
+            return answer
 
     def wrap_tool_call(self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Any]) -> Any:
-        self._record(request.runtime, "a tool call", lambda: action_payload(request, self._keys))
-        try:
-            result = handler(request)
-        except Exception as exc:
-            kind = type(exc).__name__
-            self._record(request.runtime, "a tool's error", lambda: (error_payload(request, kind), None))
-            raise
-        self._record(request.runtime, "a tool's result", lambda: (result_payload(request, result, self._keys), None))
-        return result
+        with _its_conversation():
+            self._record(request.runtime, "a tool call", lambda: action_payload(request, self._keys))
+            try:
+                result = handler(request)
+            except Exception as exc:
+                kind = type(exc).__name__
+                self._record(request.runtime, "a tool's error", lambda: (error_payload(request, kind), None))
+                raise
+            self._record(request.runtime, "a tool's result", lambda: (result_payload(request, result, self._keys), None))
+            return result
 
     async def awrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
     ) -> ModelResponse:
-        asked = self._asked(request)
-        try:
-            with recorded_by("langgraph"):
-                answer = await handler(request)
-        except BaseException:
-            self._raised(request.runtime, asked)
-            raise
-        if asked is not None:
-            await self._arecord(request.runtime, "a model call", lambda: ({**asked, **reply_payload(answer, self._keys)}, None))
-        return answer
+        with _its_conversation():
+            asked = self._asked(request)
+            try:
+                with recorded_by("langgraph"):
+                    answer = await handler(request)
+            except BaseException:
+                self._raised(request.runtime, asked)
+                raise
+            if asked is not None:
+                await self._arecord(request.runtime, "a model call", lambda: ({**asked, **reply_payload(answer, self._keys)}, None))
+            return answer
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Callable[[ToolCallRequest], Awaitable[Any]]) -> Any:
-        await self._arecord(request.runtime, "a tool call", lambda: action_payload(request, self._keys))
-        try:
-            result = await handler(request)
-        except Exception as exc:
-            kind = type(exc).__name__
-            await self._arecord(request.runtime, "a tool's error", lambda: (error_payload(request, kind), None))
-            raise
-        await self._arecord(
-            request.runtime, "a tool's result", lambda: (result_payload(request, result, self._keys), None)
-        )
-        return result
+        with _its_conversation():
+            await self._arecord(request.runtime, "a tool call", lambda: action_payload(request, self._keys))
+            try:
+                result = await handler(request)
+            except Exception as exc:
+                kind = type(exc).__name__
+                await self._arecord(request.runtime, "a tool's error", lambda: (error_payload(request, kind), None))
+                raise
+            await self._arecord(
+                request.runtime, "a tool's result", lambda: (result_payload(request, result, self._keys), None)
+            )
+            return result

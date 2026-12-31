@@ -65,12 +65,22 @@ for Local Mode or your account's recording key, as in the [quickstart](https://d
 read from the environment or from `.env`. `init()` finds LangGraph and this package, and every
 agent `create_agent` makes from then on gets `TallwrightMiddleware`, last in its middleware list, unless
 the list has one already. `create_agent` imported before `init()` is the function as it was, which is why
-`init()` comes first. The middleware records with `tallwright.recorder`, the current customer's client:
+`init()` comes first; the log warns `NOT RECORDED` and names the module that imported it too early. The
+middleware records with `tallwright.recorder`, the current customer's client:
 it never reads a key and never chooses where evidence lives. The OpenAI or Anthropic client a chat model
 calls underneath is not recorded a second time: the model call is this middleware's to record.
 
 The explicit form still works, for an agent made before `init()` or with `init(integrations=False)`:
 `create_agent(model, tools, middleware=[TallwrightMiddleware(tallwright.recorder)])`, last in the list.
+
+## One conversation, one `thread_id`
+
+```python
+agent.invoke(inputs, config={"configurable": {"thread_id": "call-4711"}})
+```
+
+What is recorded under one `thread_id`, for one customer, is one session, in one process. The `thread_id` itself
+is not recorded. A run without one, or inside `tallwright.session()`, stays in the session it is in.
 
 ## What becomes a record
 
@@ -86,7 +96,13 @@ reasoning blocks are left out of what is committed. Messages are projected onto 
 left out is named in `omitted_message_fields` and `omitted_reply_fields`, and named credential keys
 (`api_key`, `token`, `authorization`, …) are replaced in arguments, messages, answers and results, with each
 path in `withheld_argument_keys`, `withheld_reply_keys` or `withheld_result_keys`. Pass `redact_keys=` to name
-more.
+more keys. It replaces the value under a key, and nothing inside a text:
+
+```python
+from tallwright_langgraph import TallwrightMiddleware
+
+agent = create_agent(model, tools, middleware=[TallwrightMiddleware(tallwright.recorder, redact_keys={"iban"})])
+```
 
 ## Best effort or fail-closed
 
@@ -100,7 +116,8 @@ TallwrightMiddleware(tallwright.recorder, fail_closed=True, actor_authority="rol
 ```
 
 With `fail_closed=True`, each tool call is handed to `client.capture` before the tool runs, and a capture
-Tallwright did not confirm raises before the tool runs. A regulated deployment sets it, passing this
+Tallwright did not confirm raises before the tool runs. The action's record is kept and sent later, so a second
+one, `stopped:refund`, says that the tool did not run. A regulated deployment sets it, passing this
 middleware in `create_agent(..., middleware=[...])`, last: `init()` then adds no second one.
 `actor_authority` names the role or rule the agent's actions run under, never a person.
 

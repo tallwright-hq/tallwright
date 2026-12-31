@@ -63,7 +63,8 @@ instrument(session, client=tallwright.recorder, server="payments", fail_closed=T
 ```
 
 With `fail_closed=True`, each call is handed to `client.capture` before it is made, and a capture
-Tallwright did not confirm raises before the tool is called. It is the explicit form, called right after
+Tallwright did not confirm raises before the tool is called. The call's record is kept and sent later, so a second
+one, `stopped:mcp:refund`, says that it was not made. This is the explicit form, called right after
 `initialize()`: on a session `init()` instrumented best effort, it is what holds from then on.
 `actor_authority` names the role or rule the calls run under, never a person.
 

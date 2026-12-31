@@ -130,6 +130,7 @@ or a redirect stops sending for that client; every record stays pending until a 
 | `payload_hash`: the address of `salt ‖ content` | the content |
 | `record_id` | the 32-byte salt |
 | `action_type`, `actor_authority`, `agent_id`, `timestamp` when you give them | `disclosure.json`: both, in the form the public verifier reads |
+| your id for the customer and its `name`, when its first record is made | |
 
 `record_id`, `action_type`, `actor_authority`, `agent_id` and `timestamp` travel in the clear and are sealed into
 every exhibit. Name events, kinds and rules in them, never people: the client refuses a space or an
@@ -324,15 +325,18 @@ agent, and `tallwright-otel` the span's `gen_ai.agent.id` or `gen_ai.agent.name`
 ## One conversation, one run
 
 ```python
-with tallwright.session():  # one conversation, one request, one job
-    answer(conversation)
+with tallwright.session(conversation_id):  # your own id for the conversation
+    answer(message)
 ```
 
 The backoffice shows one run per session, and a process is one session unless you start one: a voice
 agent that runs each call in a process of its own needs nothing, and a server that answers many
 conversations in one process starts a session for each. Records made inside are numbered from 000001
 in a session of their own, in an async task started inside and in what the integrations record too.
-It combines with `customer`: `with tallwright.customer("4711"), tallwright.session():`.
+Blocks with the same id and the same customer go on in the same session, in one process: another process, or
+this one after a restart, starts a new one. The id is not recorded, and `tallwright.session()` without one is
+always a new session. LangGraph's `thread_id` and the OpenAI Agents SDK's `session` do this by themselves.
+It combines with `customer`: `with tallwright.customer("4711"), tallwright.session(conversation_id):`.
 
 ## What a capture is, and what it is not
 

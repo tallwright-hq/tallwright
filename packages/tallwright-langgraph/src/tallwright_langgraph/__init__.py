@@ -22,7 +22,7 @@ if TYPE_CHECKING:  # pragma: no cover - names for the type checker only
     from .automatic import auto
     from .middleware import TallwrightMiddleware
 
-__version__ = "0.1.6"
+__version__ = "0.1.7"
 
 __all__ = ["TallwrightMiddleware", "auto"]
 

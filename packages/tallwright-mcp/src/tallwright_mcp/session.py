@@ -122,7 +122,11 @@ def _instrument(
                 # Best effort: kept and sent by a thread of the SDK's own, so the call waits for neither.
                 handoff.hand(what, hub.bound(client), lambda: [(content, kind)], actor_authority)
             elif kind is not None:
-                await client.acapture(content, action_type=kind, actor_authority=actor_authority)
+                try:
+                    await client.acapture(content, action_type=kind, actor_authority=actor_authority)
+                except BaseException as unconfirmed:
+                    handoff.stopped(hub.bound(client), content, kind, unconfirmed, actor_authority)
+                    raise
             else:
                 await client.asubmit(content)
         except Exception as failed:  # noqa: BLE001 - best effort must not stop the call, and says so

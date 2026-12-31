@@ -35,6 +35,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .errors import NotConfirmed
 from .ids import Session, current_agent, current_session
 
 LOG = logging.getLogger("tallwright_cloud")
@@ -215,6 +216,34 @@ HANDOFF = Handoff()
 def hand(what: str, client: Bound, build: Callable[[], list[tuple[Any, str | None]]], actor_authority: str | None = None) -> None:
     """Hand one record (or several, from one event) to :data:`HANDOFF`; see the module's docstring."""
     HANDOFF.put(what, client, build, actor_authority)
+
+
+#: How the name of an action that was stopped begins: ``stopped:refund``.
+STOPPED = "stopped:"
+
+
+def stopped(
+    client: Bound, content: dict[str, Any], action_type: str, failed: BaseException, actor_authority: str | None = None
+) -> None:
+    """Record that a fail-closed integration did not let an action run, because its record was not confirmed.
+
+    The action's own record is kept, and is sent once the door answers again; on its own it would read as an action
+    that was taken. So a second record follows it, ``stopped:<action_type>``, with the same content and
+    ``not_run``. Nothing is taken back: what became of the action is said beside it, as a booking is reversed.
+    It never waits and never raises: what stopped the action is what the agent is told.
+    """
+
+    def reached() -> Any:
+        one = client()
+        if isinstance(failed, NotConfirmed) and hasattr(one, "_queue"):
+            one._queue([failed.record_id])  # sent first, so it stands before what is said about it
+        return one
+
+    said = {**content, "not_run": f"its record was not confirmed, so it was not called: {type(failed).__name__}"}
+    try:
+        hand("a stopped action", reached, lambda: [(said, f"{STOPPED}{action_type}"[:128])], actor_authority)
+    except Exception as unsaid:  # noqa: BLE001 - the agent is told what stopped the action, not this
+        LOG.warning("a stopped action was not recorded as stopped: %s", type(unsaid).__name__)
 
 
 def drain(timeout: float | None = 30.0) -> int:

@@ -39,9 +39,11 @@ import logging
 import os
 import re
 import secrets
+import sys
 import threading
 import uuid
 import weakref
+from collections import OrderedDict
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -183,6 +185,42 @@ class Session:
             self._counts[minter] = count
         return f"{self.name}.{count:06d}"
 
+
+#: How many conversations named by an id one process keeps apart. The one longest without a record is let go first,
+#: and is a new session if it goes on after that.
+CONVERSATIONS = 10_000
+
+
+class _Conversations:
+    """The session of each conversation named by the caller's own id, or by its framework's, in this process.
+
+    The id is only looked up here: it is in no record's name and is not sent. Kept per customer, so two customers who
+    both count from 1 share no session.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._held: OrderedDict[tuple[str | None, str], Session] = OrderedDict()
+
+    def of(self, customer: str | None, conversation: str) -> Session:
+        at = (customer, conversation)
+        with self._lock:
+            held = self._held.get(at)
+            if held is None:
+                held = self._held[at] = Session()
+                if len(self._held) > CONVERSATIONS:
+                    self._held.popitem(last=False)
+            self._held.move_to_end(at)
+            return held
+
+    def forked(self) -> None:
+        # A lock another thread of the parent held at the fork is never let go of in the child.
+        self._lock = threading.Lock()
+
+
+conversations = _Conversations()
+if sys.platform != "win32":
+    os.register_at_fork(after_in_child=conversations.forked)
 
 #: The session started for the work under way here, if one was (:func:`tallwright_cloud.session`).
 current_session: ContextVar[Session | None] = ContextVar("tallwright_session", default=None)

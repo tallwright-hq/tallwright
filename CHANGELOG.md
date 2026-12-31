@@ -1,5 +1,24 @@
 # Changelog
 
+## tallwright-cloud 1.0.0rc22, tallwright-core 0.1.4, tallwright-verifier 0.1.4, tallwright-langgraph 0.1.7, tallwright-mcp 0.1.8, tallwright-openai-agents 0.1.8
+
+`pip install tallwright-cloud==1.0.0rc22`. `tallwright-otel` 0.1.11 is unchanged.
+
+- LangGraph: what is recorded under one `thread_id` is one conversation. Before, everything one process recorded for
+  a customer was a single conversation unless your code started one. The same holds for the OpenAI Agents SDK's
+  `session=`, `conversation_id=` and `group_id`. Your code stays as it is.
+- `tallwright.session(id)` takes your own id for a conversation: blocks with the same id go on in the same one, as
+  long as the same process answers them. The id is not recorded.
+- With `fail_closed=True`, a tool that was stopped because its record was not confirmed has a second record,
+  `stopped:<tool>`, which says that it did not run. Before, the record of the call was sent later and read as if the
+  tool had run.
+- A warning, `NOT RECORDED`, when `create_agent` was imported before `init()`, and when the program uses LangChain or
+  the OpenAI Agents SDK without what records it. Both were silent or an INFO line before.
+- `tallwright-openai-agents` works with every OpenAI Agents SDK from 0.24, below 1. With 0.25 or later, pip chose an
+  old `tallwright-cloud` before, without a word.
+- `tallwright-core` 0.1.4 and `tallwright-verifier` 0.1.4 carry the number of the public verifier 0.1.4. Their code is
+  that of 0.1.3; the page at verify.tallwright.com now says whether Tallwright witnessed a record.
+
 ## tallwright-cloud 1.0.0rc21, tallwright-langgraph 0.1.6, tallwright-mcp 0.1.7, tallwright-openai-agents 0.1.7, tallwright-otel 0.1.11
 
 `pip install tallwright-cloud==1.0.0rc21`. `tallwright-core` 0.1.3 and `tallwright-verifier` 0.1.3 are unchanged.

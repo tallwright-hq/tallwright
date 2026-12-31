@@ -6,7 +6,8 @@ for the framework, and the agent code keeps no line of its own. Here that is ``R
 ``run_streamed``: each is given :class:`TallwrightHooks` when it is called without hooks, and the hooks it was
 given and ours, one after the other, when it was given some. A run that passes ``TallwrightHooks`` itself is
 left as it is. The run happens inside ``tallwright_cloud.hub.recorded_by("openai-agents")``: the OpenAI client
-the SDK calls underneath is not recorded a second time by ``tallwright_cloud.init()``.
+the SDK calls underneath is not recorded a second time by ``tallwright_cloud.init()``. Runs given the same
+``session``, ``conversation_id`` or ``group_id`` are one conversation, in this process.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from agents import RunHooks, Runner
-from tallwright_cloud.hub import recorded_by
+from tallwright_cloud.hub import recorded_by, session_unless_started
 
 from .hooks import TallwrightHooks
 
@@ -50,6 +51,17 @@ def _with_ours(given: RunHooks[Any] | None, client: Any) -> RunHooks[Any]:
     return ours if given is None else _Both(given, ours)
 
 
+def _conversation(given: dict[str, Any]) -> Any:
+    """The conversation a run belongs to, by the id the SDK was given for it: its ``session``'s, the
+    ``conversation_id`` OpenAI keeps, or the ``group_id`` that links its traces. None when it was given none."""
+    config = given.get("run_config")
+    return (
+        getattr(given.get("session"), "session_id", None)
+        or given.get("conversation_id")
+        or (config.get("group_id") if isinstance(config, dict) else getattr(config, "group_id", None))
+    )
+
+
 def _run(name: str, original: Any, client: Any) -> Any:
     """``original`` given our hooks, inside ``recorded_by``: ``run`` awaited in it, the other two called in it.
 
@@ -59,13 +71,13 @@ def _run(name: str, original: Any, client: Any) -> Any:
     if name == "run":
 
         async def awaited(cls: type[Any], /, *args: Any, hooks: RunHooks[Any] | None = None, **kwargs: Any) -> Any:
-            with recorded_by("openai-agents"):
+            with recorded_by("openai-agents"), session_unless_started(_conversation(kwargs)):
                 return await original(cls, *args, hooks=_with_ours(hooks, client), **kwargs)
 
         return awaited
 
     def called(cls: type[Any], /, *args: Any, hooks: RunHooks[Any] | None = None, **kwargs: Any) -> Any:
-        with recorded_by("openai-agents"):
+        with recorded_by("openai-agents"), session_unless_started(_conversation(kwargs)):
             return original(cls, *args, hooks=_with_ours(hooks, client), **kwargs)
 
     return called

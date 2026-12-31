@@ -1290,7 +1290,7 @@ button.tl-link { border-radius: 4px; }
   // The first line of a conversation in a row: the first thing a user said, in quotes; without one, what its
   // first record is and says. It stays on one line; the tag after it is never cut.
   function firstLineCell(c) {
-    const kind = c.title.match(/^(Tool call|Tool result|AI step) · /);
+    const kind = c.title.match(/^(Tool call|Tool result|Not run|AI step) · /);
     const words = kind ? `<span class="soft">${esc(kind[0])}</span><span class="anchor">${esc(c.title.slice(kind[0].length))}</span>` : `<span class="anchor">${esc(c.title)}</span>`;
     return `<span class="first-line"><span class="cut">${words}</span>${tag(c.sample)}</span>`;
   }
